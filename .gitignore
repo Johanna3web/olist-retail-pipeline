@@ -2,3 +2,4 @@ data/
 Local Postgres.session.sql
 .DS_Store
 .vscode/
+*.twbr
