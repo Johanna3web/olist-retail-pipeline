@@ -1,0 +1,11 @@
+\copy (SELECT date_trunc('month', o.purchased_at)::date AS month, count(DISTINCT o.order_id) AS orders, round(sum(i.price), 2) AS revenue FROM clean.orders o JOIN clean.order_items i USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY 1) TO 'exports/q1_monthly_revenue.csv' WITH (FORMAT csv, HEADER true)
+
+\copy (SELECT p.category, count(DISTINCT i.order_id) AS orders, round(sum(i.price), 2) AS revenue FROM clean.order_items i JOIN clean.products p USING (product_id) JOIN clean.orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY revenue DESC LIMIT 10) TO 'exports/q3_categories.csv' WITH (FORMAT csv, HEADER true)
+
+\copy (SELECT c.state, count(DISTINCT o.order_id) AS orders, round(sum(i.price), 2) AS revenue, round(sum(i.price) / count(DISTINCT o.order_id), 2) AS avg_order_value FROM clean.orders o JOIN clean.customers c USING (customer_id) JOIN clean.order_items i USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY revenue DESC) TO 'exports/q4_states.csv' WITH (FORMAT csv, HEADER true)
+
+\copy (SELECT c.state, round((avg(extract(epoch FROM (o.delivered_at - o.purchased_at)) / 86400))::numeric, 1) AS avg_delivery_days, round(100.0 * avg((o.delivered_at > o.estimated_delivery_at)::int), 1) AS pct_late FROM clean.orders o JOIN clean.customers c USING (customer_id) WHERE o.order_status = 'delivered' AND o.delivered_at IS NOT NULL GROUP BY 1 ORDER BY avg_delivery_days DESC) TO 'exports/q5_delivery.csv' WITH (FORMAT csv, HEADER true)
+
+\copy (SELECT CASE WHEN o.delivered_at > o.estimated_delivery_at THEN 'Late' ELSE 'On time' END AS delivery, round(avg(r.review_score), 2) AS avg_review_score, count(*) AS reviews FROM clean.orders o JOIN clean.order_reviews r USING (order_id) WHERE o.order_status = 'delivered' AND o.delivered_at IS NOT NULL GROUP BY 1) TO 'exports/q6_reviews.csv' WITH (FORMAT csv, HEADER true)
+
+\copy (WITH per_customer AS (SELECT c.customer_unique_id, count(DISTINCT o.order_id) AS orders FROM clean.orders o JOIN clean.customers c USING (customer_id) WHERE o.order_status = 'delivered' GROUP BY 1) SELECT count(*) AS customers, count(*) FILTER (WHERE orders > 1) AS repeat_customers, round(100.0 * count(*) FILTER (WHERE orders > 1) / count(*), 2) AS repeat_rate_pct FROM per_customer) TO 'exports/q9_repeat_rate.csv' WITH (FORMAT csv, HEADER true)
